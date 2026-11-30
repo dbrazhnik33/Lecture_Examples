@@ -1,0 +1,74 @@
+@startuml
+
+title LogHub до рефакторинга
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+class LogProcessingModule {
+    - _configPath : string
+    - _config : Dictionary
+    - _connection : FakeDbConnection
+    - _fileWriter : StreamWriter
+    - _written : int
+    - _skipped : int
+
+    - LoadConfig()
+    - OpenSinks()
+    - ParseLine(line : string) : LogRecord
+    - Format(record : LogRecord) : string
+    - Write(record : LogRecord)
+    - SeverityToInt(severity : string) : int
+    + Run(logPath : string)
+}
+
+class LogRecord {
+    + Date : DateTime
+    + Severity : string
+    + Message : string
+}
+
+class FakeDbConnection {
+    + Open()
+    + Execute()
+    + Close()
+}
+
+class StreamWriter
+class File
+class Console
+
+interface ILogSink {
+    + Write()
+    + Flush()
+    + BeginTransaction()
+    + Commit()
+    + Rollback()
+    + Rotate()
+    + GetFileSize()
+    + SetConsoleColor()
+}
+
+LogProcessingModule --> FakeDbConnection
+LogProcessingModule --> StreamWriter
+LogProcessingModule ..> LogRecord
+LogProcessingModule ..> File
+LogProcessingModule ..> Console
+
+note right of LogProcessingModule
+    Чтение конфигурации
+    Разбор записей
+    Фильтрация
+    Форматирование
+    Маршрутизация
+    Запись
+end note
+
+note right of ILogSink
+    Избыточный интерфейс
+    из исходного примера.
+    Модулем не используется.
+end note
+
+@enduml

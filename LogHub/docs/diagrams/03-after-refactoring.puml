@@ -1,0 +1,151 @@
+@startuml
+
+title LogHub после рефакторинга
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+top to bottom direction
+
+package "Источники данных" {
+    interface ILogSource {
+        + ReadLines() : IEnumerable<string>
+    }
+
+    class FileLogSource
+    class MemoryLogSource
+
+    FileLogSource ..|> ILogSource
+    MemoryLogSource ..|> ILogSource
+}
+
+package "Разбор записей" {
+    interface ILogParser {
+        + Parse(line : string) : LogRecord?
+    }
+
+    class LegacyParser
+    class SyslogParser
+
+    LegacyParser ..|> ILogParser
+    SyslogParser ..|> ILogParser
+}
+
+package "Модель" {
+    class LogRecord {
+        + Date : DateTime?
+        + Severity : string
+        + Message : string
+        + Priority : int?
+        + Facility : int?
+        + SyslogSeverity : int?
+        + Host : string
+        + App : string
+        + ProcessId : string
+        + MessageId : string
+        + StructuredData : string
+    }
+
+    class ProcessResult {
+        + Written : int
+        + Skipped : int
+    }
+}
+
+package "Обработка" {
+    class SeverityFilter {
+        + Accepts(record : LogRecord) : bool
+    }
+
+    class LogProcessor {
+        + Run() : ProcessResult
+    }
+}
+
+package "Форматирование" {
+    interface ILogFormatter {
+        + Format(record : LogRecord) : string
+    }
+
+    class PlainFormatter
+    class JsonFormatter
+    class CsvFormatter
+    class MessageFormatter
+
+    PlainFormatter ..|> ILogFormatter
+    JsonFormatter ..|> ILogFormatter
+    CsvFormatter ..|> ILogFormatter
+    MessageFormatter ..|> ILogFormatter
+}
+
+package "Приёмники" {
+    interface ILogSink {
+        + Write(record : LogRecord, text : string)
+    }
+
+    class ConsoleSink
+    class FileSink
+    class DemoDatabaseSink
+
+    interface IDisposable {
+        + Dispose()
+    }
+
+    class SinkNameAttribute {
+        + Name : string
+    }
+
+    class SinkCatalog {
+        + Create(settings : LogSettings, assembly : Assembly?) : ILogSink
+    }
+
+    ConsoleSink ..|> ILogSink
+    FileSink ..|> ILogSink
+    DemoDatabaseSink ..|> ILogSink
+
+    FileSink ..|> IDisposable
+    DemoDatabaseSink ..|> IDisposable
+
+    SinkCatalog ..> SinkNameAttribute
+    SinkCatalog ..> ILogSink : создаёт
+
+    ConsoleSink ..> SinkNameAttribute
+    FileSink ..> SinkNameAttribute
+    DemoDatabaseSink ..> SinkNameAttribute
+}
+
+class LogSettings {
+    + Input : string
+    + Sink : string
+    + MinSeverity : string
+    + Format : string
+    + Output : string
+    + Connection : string
+    + Load(path : string?) : LogSettings
+}
+
+class "Program" as Program <<composition root>>
+
+LogProcessor --> ILogSource
+LogProcessor --> ILogParser
+LogProcessor --> SeverityFilter
+LogProcessor --> ILogFormatter
+LogProcessor --> ILogSink
+
+LogProcessor ..> ProcessResult
+ILogParser ..> LogRecord
+ILogFormatter ..> LogRecord
+ILogSink ..> LogRecord
+SeverityFilter ..> LogRecord
+
+Program ..> LogSettings
+Program ..> SinkCatalog
+Program ..> LogProcessor : создаёт
+Program ..> ILogSource
+Program ..> ILogParser
+Program ..> ILogFormatter
+
+SinkCatalog ..> LogSettings
+
+@enduml
