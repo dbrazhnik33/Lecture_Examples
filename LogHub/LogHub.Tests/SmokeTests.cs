@@ -7,8 +7,10 @@ namespace LogHub.Tests;
 public class SmokeTests
 {
     [TestMethod]
-    public void TestEnvironmentWorks()
+    [DataRow(2, 2, 4)]
+    public void TestEnvironmentWorks(
+        int a, int b, int expected)
     {
-        Assert.AreEqual(4, 2 + 2);
+        Assert.AreEqual(expected, a + b);
     }
 }
