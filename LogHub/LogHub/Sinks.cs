@@ -97,8 +97,8 @@ public sealed class DemoDatabaseSink : ILogSink, IDisposable
 
 public static class SinkCatalog
 {
-    public static ILogSink Create(
-        LogSettings settings,
+    public static Type FindType(
+        string name,
         Assembly? assembly = null)
     {
         assembly ??= typeof(SinkCatalog).Assembly;
@@ -108,17 +108,9 @@ public static class SinkCatalog
             .Where(t => typeof(ILogSink).IsAssignableFrom(t))
             .SingleOrDefault(t =>
                 t.GetCustomAttribute<SinkNameAttribute>()?.Name
-                == settings.Sink);
+                == name);
 
-        if (type is null)
-        {
-            throw new NotSupportedException(
-                $"Неизвестный приёмник: {settings.Sink}");
-        }
-
-        return (ILogSink)(
-            Activator.CreateInstance(type, settings)
-            ?? throw new InvalidOperationException(
-                "Не удалось создать приёмник"));
+        return type ?? throw new NotSupportedException(
+            $"Неизвестный приёмник: {name}");
     }
 }

@@ -2,6 +2,11 @@ namespace LogHub;
 
 public sealed class SeverityFilter(string minimum)
 {
+    public SeverityFilter(LogSettings settings)
+        : this(settings.MinSeverity)
+    {
+    }
+
     private static readonly Dictionary<string, int> Ranks =
         new(StringComparer.Ordinal)
         {

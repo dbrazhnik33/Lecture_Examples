@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace LogHub.Tests;
@@ -192,26 +193,38 @@ public class ProcessingTests
             sink.Messages[2], "[Critical]");
     }
 
-    [TestMethod]
-    public void SinkCatalogFindsNewSinkWithoutSwitch()
-    {
-        var sink = SinkCatalog.Create(
-            TestSettings(),
-            typeof(RecordingSink).Assembly);
+ [TestMethod]
+public void SinkCatalogFindsNewSinkWithoutSwitch()
+{
+    var services = new ServiceCollection();
 
-        Assert.IsInstanceOfType<RecordingSink>(sink);
+    var settings = TestSettings();
 
-        sink.Write(
-            new LogRecord(null, "Info", "test"),
-            "formatted message");
+    services.AddSingleton(settings);
 
-        var recording = (RecordingSink)sink;
+    services.AddSingleton(
+        typeof(ILogSink),
+        SinkCatalog.FindType(
+            settings.Sink,
+            typeof(RecordingSink).Assembly));
 
-        Assert.HasCount(1, recording.Messages);
+    using var provider = services.BuildServiceProvider();
 
-        Assert.AreEqual(
-            "formatted message", recording.Messages[0]);
-    }
+    var sink = provider.GetRequiredService<ILogSink>();
+
+    Assert.IsInstanceOfType<RecordingSink>(sink);
+
+    sink.Write(
+        new LogRecord(null, "Info", "test"),
+        "formatted message");
+
+    var recording = (RecordingSink)sink;
+
+    Assert.HasCount(1, recording.Messages);
+
+    Assert.AreEqual(
+        "formatted message", recording.Messages[0]);
+}
 
     private static LogSettings TestSettings()
     {

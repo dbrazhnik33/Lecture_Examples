@@ -1,4 +1,5 @@
 ﻿using LogHub;
+using Microsoft.Extensions.DependencyInjection;
 
 if (args.Length == 0 || args.Length > 2)
 {
@@ -8,47 +9,109 @@ if (args.Length == 0 || args.Length > 2)
     return args.Length == 0 ? 0 : 2;
 }
 
-string path = args[0];
-
-LogSettings settings = LogSettings.Load(
-    args.Length == 2 ? args[1] : null);
-
-ILogParser parser = settings.Input switch
+var values = new Dictionary<string, string>
 {
-    "syslog" => new SyslogParser(),
-    "legacy" => new LegacyParser(),
-    _ => throw new NotSupportedException(
-        $"Unknown input: {settings.Input}")
+    ["input"] = "syslog",
+    ["sink"] = "console",
+    ["minSeverity"] = "Info",
+    ["format"] = "plain",
+    ["output"] = $"logs-{DateTime.Now:yyyyMMdd}.txt",
+    ["connection"] = "local"
 };
 
-ILogFormatter formatter = settings.Format switch
+if (args.Length == 2)
 {
-    "plain" => new PlainFormatter(),
-    "json" => new JsonFormatter(),
-    "csv" => new CsvFormatter(),
-    _ => new MessageFormatter()
-};
+    foreach (string raw in File.ReadLines(args[1]))
+    {
+        string line = raw.Trim();
 
-ILogSource source = new FileLogSource(path);
+        if (line.Length == 0 || line.StartsWith('#'))
+            continue;
 
-var filter = new SeverityFilter(
-    settings.MinSeverity);
+        int separator = line.IndexOf('=');
 
-ILogSink sink = SinkCatalog.Create(settings);
+        if (separator > 0)
+        {
+            string key = line[..separator].Trim();
+            string value = line[(separator + 1)..].Trim();
 
-ProcessResult result;
-
-using (sink as IDisposable)
-{
-    var processor = new LogProcessor(
-        source,
-        parser,
-        filter,
-        formatter,
-        sink);
-
-    result = processor.Run();
+            values[key] = value;
+        }
+    }
 }
+
+var services = new ServiceCollection();
+
+services.AddSingleton<IConfigService>(_ =>
+{
+    var config = new ConfigService();
+
+    foreach (var pair in values)
+    {
+        config.SetValue(pair.Key, pair.Value);
+    }
+
+    return config;
+});
+
+services.AddSingleton<LogSettings>();
+
+services.AddSingleton<ILogSource>(
+    _ => new FileLogSource(args[0]));
+
+switch (values["input"])
+{
+    case "syslog":
+        services.AddSingleton<ILogParser, SyslogParser>();
+        break;
+
+    case "legacy":
+        services.AddSingleton<ILogParser, LegacyParser>();
+        break;
+
+    default:
+        throw new NotSupportedException(
+            $"Unknown input: {values["input"]}");
+}
+
+switch (values["format"])
+{
+    case "plain":
+        services.AddSingleton<ILogFormatter, PlainFormatter>();
+        break;
+
+    case "json":
+        services.AddSingleton<ILogFormatter, JsonFormatter>();
+        break;
+
+    case "csv":
+        services.AddSingleton<ILogFormatter, CsvFormatter>();
+        break;
+
+    default:
+        services.AddSingleton<ILogFormatter, MessageFormatter>();
+        break;
+}
+
+services.AddSingleton<SeverityFilter>();
+
+services.AddSingleton(
+    typeof(ILogSink),
+    SinkCatalog.FindType(values["sink"]));
+
+services.AddTransient<LogProcessor>();
+
+using var provider = services.BuildServiceProvider(
+    new ServiceProviderOptions
+    {
+        ValidateOnBuild = true,
+        ValidateScopes = true
+    });
+
+var processor =
+    provider.GetRequiredService<LogProcessor>();
+
+ProcessResult result = processor.Run();
 
 Console.WriteLine(
     $"Записано: {result.Written}, " +

@@ -1,0 +1,117 @@
+@startuml
+
+title LogHub — IoC, DI и Singleton
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+top to bottom direction
+
+package "Сервисы конфигурации" {
+
+    interface IConfigService {
+        + GetValue(key : string) : string?
+        + SetValue(key : string, value : string)
+    }
+
+    class ClassicConfigService {
+        {static} - _instance : ClassicConfigService
+        - ClassicConfigService()
+        {static} + Instance() : ClassicConfigService
+        + GetValue(key : string) : string?
+        + SetValue(key : string, value : string)
+    }
+
+    class LazyConfigService {
+        {static} - Holder : Lazy<LazyConfigService>
+        - LazyConfigService()
+        {static} + Instance() : LazyConfigService
+        + GetValue(key : string) : string?
+        + SetValue(key : string, value : string)
+    }
+
+    class ConfigService {
+        + ConfigService()
+        + GetValue(key : string) : string?
+        + SetValue(key : string, value : string)
+    }
+
+    ClassicConfigService ..|> IConfigService
+    LazyConfigService ..|> IConfigService
+    ConfigService ..|> IConfigService
+}
+
+class LogSettings {
+    + Input : string
+    + Sink : string
+    + MinSeverity : string
+    + Format : string
+    + Output : string
+    + Connection : string
+    + LogSettings(config : IConfigService)
+}
+
+class SeverityFilter {
+    + Accepts(record : LogRecord) : bool
+}
+
+class LogProcessor {
+    + Run() : ProcessResult
+}
+
+interface ILogSource
+interface ILogParser
+interface ILogFormatter
+interface ILogSink
+
+class ConsoleSink
+class FileSink
+class DemoDatabaseSink
+
+class SinkCatalog {
+    + FindType(name : string, assembly : Assembly?) : Type
+}
+
+class "Program" as Program <<composition root>>
+
+class ServiceCollection <<framework>>
+class ServiceProvider <<framework>>
+
+LogSettings ..> IConfigService : конструктор
+SeverityFilter ..> LogSettings : конструктор
+
+LogProcessor --> ILogSource
+LogProcessor --> ILogParser
+LogProcessor --> SeverityFilter
+LogProcessor --> ILogFormatter
+LogProcessor --> ILogSink
+
+ConsoleSink ..|> ILogSink
+FileSink ..|> ILogSink
+DemoDatabaseSink ..|> ILogSink
+
+ConsoleSink ..> LogSettings
+FileSink ..> LogSettings
+DemoDatabaseSink ..> LogSettings
+
+Program ..> ServiceCollection : регистрация
+Program ..> ServiceProvider : получение LogProcessor
+Program ..> SinkCatalog : выбор типа
+
+ServiceCollection ..> ConfigService : Singleton
+ServiceProvider ..> LogProcessor : Transient
+
+note right of ClassicConfigService
+    Глобальная точка доступа.
+    Состояние разделяется
+    между тестами.
+end note
+
+note right of ConfigService
+    Нет статического экземпляра.
+    Время жизни определяется
+    DI-контейнером.
+end note
+
+@enduml
