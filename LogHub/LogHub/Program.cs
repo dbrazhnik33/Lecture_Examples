@@ -1,10 +1,16 @@
 ﻿using LogHub;
+using LogHub.Graphs;
 using Microsoft.Extensions.DependencyInjection;
+
+if (args.Length == 1 && args[0] == "--graph")
+{
+    return GraphDemo.Run();
+}
 
 if (args.Length == 0 || args.Length > 2)
 {
     Console.WriteLine(
-        "Usage: LogHub <log-file> [config-file]");
+        "Usage: LogHub <input> [config-file]");
 
     return args.Length == 0 ? 0 : 2;
 }
@@ -56,23 +62,15 @@ services.AddSingleton<IConfigService>(_ =>
 
 services.AddSingleton<LogSettings>();
 
-services.AddSingleton<ILogSource>(
-    _ => new FileLogSource(args[0]));
+services.AddSingleton(new ImportInput(args[0]));
 
-switch (values["input"])
-{
-    case "syslog":
-        services.AddSingleton<ILogParser, SyslogParser>();
-        break;
+services.AddSingleton<SyslogParser>();
 
-    case "legacy":
-        services.AddSingleton<ILogParser, LegacyParser>();
-        break;
+services.AddSingleton<ILogParser, LegacyParser>();
 
-    default:
-        throw new NotSupportedException(
-            $"Unknown input: {values["input"]}");
-}
+services.AddSingleton(
+    typeof(ILogImporter),
+    ImporterCatalog.FindType(values["input"]));
 
 switch (values["format"])
 {

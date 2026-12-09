@@ -1,0 +1,109 @@
+@startuml
+
+title LogHub — Strategy и Template Method
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+top to bottom direction
+
+interface ILogImporter {
+    + Import() : IEnumerable<LogRecord?>
+}
+
+abstract class LogImporterBase {
+    # Input : ImportInput
+    + Import() : IEnumerable<LogRecord?>
+    # Open() : TextReader
+    {abstract} # Read(reader : TextReader) : string?
+    {abstract} # Parse(line : string) : LogRecord?
+    # Validate(record : LogRecord) : bool
+    # Close(reader : TextReader)
+}
+
+abstract class LineLogImporter {
+    # Read(reader : TextReader) : string?
+}
+
+class SyslogImporter {
+    # Parse(line : string) : LogRecord?
+}
+
+class CsvImporter {
+    # Parse(line : string) : LogRecord?
+    # Validate(record : LogRecord) : bool
+}
+
+class InMemoryImporter {
+    # Open() : TextReader
+    # Parse(line : string) : LogRecord?
+}
+
+class LegacyImporter {
+    # Parse(line : string) : LogRecord?
+}
+
+class ImportInput {
+    + Value : string
+}
+
+interface ILogParser {
+    + Parse(line : string) : LogRecord?
+}
+
+class SyslogParser
+class LegacyParser
+
+class LogProcessor {
+    + Run() : ProcessResult
+}
+
+class ImporterCatalog {
+    {static} + FindType(name : string) : Type
+}
+
+class "Program" as Program <<composition root>>
+
+interface ILogFormatter
+interface ILogSink
+class SeverityFilter
+
+LogImporterBase ..|> ILogImporter
+LineLogImporter --|> LogImporterBase
+
+SyslogImporter --|> LineLogImporter
+CsvImporter --|> LineLogImporter
+InMemoryImporter --|> LineLogImporter
+LegacyImporter --|> LineLogImporter
+
+LogImporterBase --> ImportInput
+
+SyslogParser ..|> ILogParser
+LegacyParser ..|> ILogParser
+
+SyslogImporter --> SyslogParser
+InMemoryImporter --> ILogParser
+LegacyImporter --> ILogParser
+
+LogProcessor --> ILogImporter : стратегия
+LogProcessor --> ILogFormatter
+LogProcessor --> ILogSink
+LogProcessor --> SeverityFilter
+
+Program ..> ImporterCatalog : выбор типа
+Program ..> ILogImporter : регистрация в DI
+
+note right of LogImporterBase
+    Невиртуальный шаблонный метод:
+    открыть, прочитать, разобрать,
+    проверить, закрыть, освободить.
+end note
+
+note right of CsvImporter
+    Переопределённый хук:
+    проверка уровня важности
+    и текста сообщения.
+end note
+
+@enduml

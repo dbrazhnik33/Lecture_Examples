@@ -1,0 +1,6 @@
+2026-10-15T12:00:00Z,Info,CSV import started
+2026-10-15T12:00:01Z,Error,"Connection failed, retry"
+2026-10-15T12:00:02Z,Warning,Disk warning
+2026-10-15T12:00:03Z,Debug,Debug record
+2026-10-15T12:00:04Z,Unknown,Unknown severity
+2026-10-15T12:00:05Z,Critical,""
