@@ -35,9 +35,9 @@ public sealed record ProcessResult(
     int Written,
     int Skipped);
 
+
 public sealed class LogProcessor(
-    ILogSource source,
-    ILogParser parser,
+    ILogImporter importer,
     SeverityFilter filter,
     ILogFormatter formatter,
     ILogSink sink)
@@ -47,10 +47,8 @@ public sealed class LogProcessor(
         int written = 0;
         int skipped = 0;
 
-        foreach (string line in source.ReadLines())
+        foreach (LogRecord? record in importer.Import())
         {
-            LogRecord? record = parser.Parse(line);
-
             if (record is null || !filter.Accepts(record))
             {
                 skipped++;

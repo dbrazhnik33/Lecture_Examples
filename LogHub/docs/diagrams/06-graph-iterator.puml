@@ -1,0 +1,87 @@
+@startuml
+
+title LogHub — Iterator и обход графа
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+top to bottom direction
+
+class Node {
+    - _dependencies : List<Node>
+    + Name : string
+    + Dependencies : IReadOnlyList<Node>
+    + ToString() : string
+}
+
+class DependencyGraph {
+    - _nodes : Dictionary<string, Node>
+    + AddService(name : string) : Node
+    + AddDependency(service : string, dependency : string)
+    + DepthFirst(root : Node?) : IEnumerable<Node>
+    + BreadthFirst(root : Node?) : IEnumerable<Node>
+    + DepthFirstManual(root : Node?) : IEnumerable<Node>
+    + BreadthFirstManual(root : Node?) : IEnumerable<Node>
+    + FindCycle(root : Node?) : IReadOnlyList<Node>
+}
+
+interface "IEnumerable<Node>" as Enumerable {
+    + GetEnumerator() : IEnumerator<Node>
+}
+
+interface "IEnumerator<Node>" as Enumerator {
+    + Current : Node
+    + MoveNext() : bool
+    + Reset()
+    + Dispose()
+}
+
+class TraversalEnumerable {
+    + GetEnumerator() : IEnumerator<Node>
+}
+
+class TraversalEnumerator {
+    - _root : Node
+    - _current : Node
+    - _breadthFirst : bool
+    - _pending : LinkedList<Node>
+    - _visited : HashSet<Node>
+    - _disposed : bool
+    + Current : Node
+    + MoveNext() : bool
+    + Reset()
+    + Dispose()
+}
+
+class GraphDemo {
+    {static} + CreateGraph() : DependencyGraph
+    {static} + Run() : int
+}
+
+DependencyGraph o-- "0..*" Node
+Node --> "0..*" Node : зависимости
+
+TraversalEnumerable ..|> Enumerable
+TraversalEnumerator ..|> Enumerator
+
+DependencyGraph ..> TraversalEnumerable
+TraversalEnumerable ..> TraversalEnumerator : создаёт
+TraversalEnumerator --> Node
+
+GraphDemo ..> DependencyGraph
+
+note right of DependencyGraph
+    DFS использует стек.
+    BFS использует очередь.
+    FindCycle обнаруживает цикл.
+    Yield-итераторы создаются компилятором.
+end note
+
+note right of TraversalEnumerator
+    Каждый экземпляр хранит
+    собственное состояние обхода.
+    Вложенные foreach независимы.
+end note
+
+@enduml

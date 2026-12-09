@@ -138,8 +138,9 @@ public class ProcessingTests
         var sink = new RecordingSink(TestSettings());
 
         var processor = new LogProcessor(
-            new MemoryLogSource(new[] { ValidSyslog }),
-            new SyslogParser(),
+            new InMemoryImporter(
+                new ImportInput(ValidSyslog),
+                new SyslogParser()),
             new SeverityFilter("Info"),
             new PlainFormatter(),
             sink);
@@ -170,8 +171,9 @@ public class ProcessingTests
         var sink = new RecordingSink(TestSettings());
 
         var processor = new LogProcessor(
-            new MemoryLogSource(lines),
-            new LegacyParser(),
+            new InMemoryImporter(
+                new ImportInput(string.Join("\n", lines)),
+                new LegacyParser()),
             new SeverityFilter("Info"),
             new PlainFormatter(),
             sink);
