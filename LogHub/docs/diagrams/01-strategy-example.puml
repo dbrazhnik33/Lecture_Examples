@@ -1,0 +1,41 @@
+@startuml
+
+title Разбор учебного примера Strategy
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+class Employee {
+    + Id : int
+    + Name : string
+    + ToString() : string
+}
+
+class EmployeeRunner {
+    - list : List<Employee>
+    + Run() : void
+}
+
+interface "IComparer<Employee>" as IComparer {
+    + Compare(x : Employee, y : Employee) : int
+}
+
+class EmployeeByIdComparer {
+    + Compare(x : Employee, y : Employee) : int
+}
+
+EmployeeRunner "1" --> "0..*" Employee : список
+EmployeeByIdComparer ..|> IComparer
+EmployeeByIdComparer ..> Employee : сравнивает
+
+EmployeeRunner ..> EmployeeByIdComparer : альтернативная сортировка
+
+note right of EmployeeRunner
+    В исходном Run используется
+    сравнение по имени.
+    Компаратор по Id показан
+    как альтернативный вариант.
+end note
+
+@enduml
